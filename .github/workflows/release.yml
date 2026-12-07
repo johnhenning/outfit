@@ -20,7 +20,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -34,10 +34,10 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: outfit
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: johnhenning/outfit-profiles
           ref: ${{ inputs.profiles_ref }}
@@ -65,7 +65,7 @@ jobs:
           mkdir published
           gh release download "$PROFILE_VERSION" --repo johnhenning/outfit-profiles --pattern "outfit-profiles_${PROFILE_VERSION}.tar.gz" --dir published
           cmp "published/outfit-profiles_${PROFILE_VERSION}.tar.gz" "dist/outfit-profiles_${PROFILE_VERSION}.tar.gz"
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             outfit/dist/outfit_v*

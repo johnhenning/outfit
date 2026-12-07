@@ -113,4 +113,4 @@ go vet ./...
 python3 -m unittest discover -s tests/bootstrap -v
 ```
 
-Cross-compilation does not prove fresh Windows/WSL or Linux desktop installation. Consult the release notes for actual validation and remaining manual installers.
+See the [platform compatibility matrix](docs/compatibility.md) for preview coverage, installation evidence, and remaining manual steps.
