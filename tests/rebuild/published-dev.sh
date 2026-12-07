@@ -89,8 +89,12 @@ if errors:
     sys.exit("\n".join(errors))
 PY
 
-for tool in git curl gh uv jq tmux rg node pnpm ruff pre-commit; do
+for tool in git curl gh uv jq rg node ruff pre-commit; do
   "$tool" --version
 done
+tmux -V
 if command -v fd > /dev/null; then fd --version; else fdfind --version; fi
-if [ "$1" = macos ]; then nvim --version | sed -n '1p'; fi
+if [ "$1" = macos ]; then
+  pnpm --version
+  nvim --version | sed -n '1p'
+fi
