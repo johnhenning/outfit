@@ -1,0 +1,76 @@
+name: Published Outfit rebuild validation
+
+on:
+  push:
+    branches: [codex/rebuild-validation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 25
+    steps:
+      - name: Install only bootstrap prerequisites
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl python3 sudo
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rebuild public Dev
+        shell: bash
+        run: bash tests/rebuild/published-dev.sh ubuntu
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ubuntu-dev-rebuild
+          path: ${{ runner.temp }}/outfit-rebuild/evidence
+          if-no-files-found: warn
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rebuild personal Mac Dev
+        shell: bash
+        run: bash tests/rebuild/published-dev.sh macos
+      - name: Validate standalone dotfiles in a clean home
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/outfit-dotfiles"
+          mkdir -p "$root/home"
+          root=$(cd "$root" && pwd -P)
+          export HOME="$root/home"
+          export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
+          export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
+          git clone --depth 1 --branch v0.1.0-alpha.2 https://github.com/johnhenning/dotfiles.git "$root/source"
+          test "$(git -C "$root/source" rev-parse HEAD)" = 2f9bba2ef82c51626cf17c780436bf86e002c304
+          curl -fsSL --retry 3 https://johnhenning.dev/tools/dotfiles/install.sh -o "$root/install.sh"
+          cmp "$root/install.sh" "$root/source/install.sh"
+
+          sh "$root/install.sh" --source "$root/source" --dry-run > "$root/dry-run.txt"
+          test ! -e "$HOME/.zshrc"
+          sh "$root/install.sh" --source "$root/source" --yes
+          test -f "$HOME/.zshrc"
+          test -f "$HOME/.config/nvim/lazy-lock.json"
+          test -f "$HOME/.config/tmux/tmux.conf"
+          shasum -a 256 "$HOME/.zshrc" "$HOME/.config/nvim/lazy-lock.json" "$HOME/.config/tmux/tmux.conf" > "$root/managed.sha256"
+          sh "$root/install.sh" --source "$root/source" --yes
+          shasum -a 256 -c "$root/managed.sha256"
+          ZDOTDIR="$HOME" zsh -ic 'set -e; path_show; command -v git; command -v uv; command -v tmux; command -v nvim'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-dev-rebuild
+          path: ${{ runner.temp }}/outfit-rebuild/evidence
+          if-no-files-found: warn
