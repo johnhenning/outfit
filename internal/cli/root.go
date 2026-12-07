@@ -164,7 +164,11 @@ func confirmed(cmd *cobra.Command, o *options) bool {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return false
 	}
-	fmt.Fprint(cmd.OutOrStdout(), "Apply this plan? [y/N] ")
+	output := cmd.OutOrStdout()
+	if o.json {
+		output = cmd.ErrOrStderr()
+	}
+	fmt.Fprint(output, "Apply this plan? [y/N] ")
 	s, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
 	return strings.EqualFold(strings.TrimSpace(s), "y")
 }
@@ -305,7 +309,11 @@ func New(version string) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		printPlan(c.OutOrStdout(), p, cat)
+		output := c.OutOrStdout()
+		if o.json {
+			output = c.ErrOrStderr()
+		}
+		printPlan(output, p, cat)
 		if !approved && !confirmed(c, o) {
 			return nil
 		}
@@ -391,16 +399,25 @@ func New(version string) *cobra.Command {
 	return cmd
 }
 func applyPackages(c *cobra.Command, o *options, cat catalog.Catalog, p plan.Plan) error {
+	output := c.OutOrStdout()
+	journalDir := filepath.Join(o.state, "runs")
+	journalWritten := false
 	notify := func(r execute.Result) {
+		journalWritten = true
 		if !o.json {
-			fmt.Fprintf(c.OutOrStdout(), "%-18s %-28s %s\n", r.Status, r.ActionID, r.Message)
+			fmt.Fprintf(output, "%-18s %-28s %s\n", r.Status, r.ActionID, r.Message)
 		}
 	}
-	results, err := execute.Apply(c.Context(), p, cat, execute.RealRunner{Interactive: !o.json}, filepath.Join(o.state, "runs"), notify)
+	results, err := execute.Apply(c.Context(), p, cat, execute.RealRunner{Interactive: !o.json}, journalDir, notify)
 	if o.json {
-		if e := encode(c.OutOrStdout(), results); e != nil {
+		if e := encode(output, results); e != nil {
 			return e
 		}
+		return err
 	}
+	if !journalWritten {
+		journalDir = ""
+	}
+	printApplySummary(output, len(p.Actions), results, journalDir)
 	return err
 }
