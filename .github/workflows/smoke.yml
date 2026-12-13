@@ -15,7 +15,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: CGO_ENABLED=0 go build -o build/outfit ./cmd/outfit
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-smoke-binary
           path: build/outfit
